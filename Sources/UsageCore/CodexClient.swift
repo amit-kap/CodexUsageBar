@@ -24,17 +24,25 @@ public final class CodexClient {
         self.timeout = timeout
     }
 
-    public static func discoverExecutable() -> URL? {
+    public static func discoverExecutable(
+        applicationDirectories: [String]? = nil,
+        searchPath: String? = nil,
+        fallbackPaths: [String] = ["/opt/homebrew/bin/codex", "/usr/local/bin/codex"]
+    ) -> URL? {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser.path
-        var candidates = [
-            "/Applications/Codex.app/Contents/Resources/codex",
-            "/Applications/ChatGPT.app/Contents/Resources/codex",
-            "\(home)/Applications/Codex.app/Contents/Resources/codex",
-            "\(home)/Applications/ChatGPT.app/Contents/Resources/codex",
-            "/opt/homebrew/bin/codex", "/usr/local/bin/codex"
-        ]
-        candidates += (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map { "\($0)/codex" }
+        // GUI launches do not inherit the terminal's PATH. Support both the
+        // current nested CLI bundle and the older flat resource layout.
+        let directories = applicationDirectories ?? ["/Applications", "\(home)/Applications"]
+        var candidates = directories.flatMap { directory in
+            ["Codex.app", "ChatGPT.app"].flatMap { app in
+                ["codex-cli/CodexCLI.app/Contents/MacOS/codex", "codex"].map {
+                    "\(directory)/\(app)/Contents/Resources/\($0)"
+                }
+            }
+        }
+        candidates += fallbackPaths
+        candidates += (searchPath ?? ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map { "\($0)/codex" }
         return candidates.first { fm.isExecutableFile(atPath: $0) }.map { URL(fileURLWithPath: $0) }
     }
 

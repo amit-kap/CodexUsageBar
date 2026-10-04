@@ -127,6 +127,25 @@ private final class MockService: UsageService {
 }
 
 @MainActor final class ClientTests {
+    func testExecutableDiscoveryWithoutShellPath() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let resources = root.appendingPathComponent("ChatGPT.app/Contents/Resources")
+        let nested = resources.appendingPathComponent("codex-cli/CodexCLI.app/Contents/MacOS/codex")
+        try fm.createDirectory(at: nested.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: nested)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: nested.path)
+        func discover() -> URL? {
+            CodexClient.discoverExecutable(applicationDirectories: [root.path], searchPath: "", fallbackPaths: [])
+        }
+        expectEqual(discover()?.path, nested.path)
+        let legacy = resources.appendingPathComponent("codex")
+        try fm.moveItem(at: nested, to: legacy)
+        expectEqual(discover()?.path, legacy.path)
+        try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: legacy.path)
+        expectNil(discover())
+    }
     @MainActor func testRequestTimeout() async throws {
         let client = CodexClient(command: URL(fileURLWithPath: "/bin/cat"), arguments: [], timeout: 0.08)
         do { _ = try await client.readUsage(); fail("Expected invalid response") }
@@ -182,11 +201,12 @@ private final class MockService: UsageService {
             try await monitor.testAutomaticPollingAndStop()
             try await monitor.testNotificationsUpdateMainWithoutDiscardingOtherLimits()
             let client = ClientTests()
+            try client.testExecutableDiscoveryWithoutShellPath()
             try await client.testRequestTimeout()
             try await client.testSilentProcessTimesOut()
             try await client.testProcessExitFailsPromptly()
         } catch { fail("Unexpected error: \(error)") }
-        print("15 scenarios, \(assertions) assertions, \(failures) failures")
+        print("16 scenarios, \(assertions) assertions, \(failures) failures")
         exit(failures == 0 ? 0 : 1)
     }
 }

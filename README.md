@@ -31,7 +31,7 @@ The app runs without a Dock icon. Quit from its dropdown before replacing a runn
 
 `UsageCore/CodexClient.swift` starts one owned `codex app-server --stdio` process, performs `initialize` / `initialized`, and reads `account/rateLimits/read`. It uses existing Codex authentication without reading or copying auth tokens. It never sends a model prompt, consumes a reset, or changes account limits. The subprocess may maintain normal Codex runtime state.
 
-Executable discovery checks Codex and ChatGPT application bundles, user Applications, Homebrew locations, and PATH. Each request has a 20-second timeout. A failed connection is discarded and retried on the next refresh. The child process is stopped when the app quits. Stderr is discarded so credentials or backend diagnostic details are not logged by this utility.
+Executable discovery checks Codex and ChatGPT application bundles (both the current nested `codex-cli/CodexCLI.app/Contents/MacOS/codex` location and the older flat `Resources/codex` location), user Applications, Homebrew locations, and PATH. App-bundle discovery works without a terminal PATH, including launches at login. Each request has a 20-second timeout. A failed connection is discarded and retried on the next refresh. The child process is stopped when the app quits. Stderr is discarded so credentials or backend diagnostic details are not logged by this utility.
 
 Official protocol reference: https://learn.chatgpt.com/docs/app-server
 
